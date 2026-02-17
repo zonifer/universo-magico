@@ -1,0 +1,41 @@
+// Service Worker - Permite que la app funcione offline
+const CACHE_NAME = 'universo-magico-v1';
+
+// Guardar archivos en caché al instalar
+self.addEventListener('install', (event) => {
+    event.waitUntil(
+        caches.open(CACHE_NAME).then((cache) => {
+            return cache.addAll([
+                './',
+                './index.html',
+                './manifest.json'
+            ]);
+        })
+    );
+    self.skipWaiting();
+});
+
+// Activar y limpiar cachés antiguos
+self.addEventListener('activate', (event) => {
+    event.waitUntil(
+        caches.keys().then((nombres) => {
+            return Promise.all(
+                nombres.map((nombre) => {
+                    if (nombre !== CACHE_NAME) {
+                        return caches.delete(nombre);
+                    }
+                })
+            );
+        })
+    );
+    self.clients.claim();
+});
+
+// Responder con caché o ir a la red
+self.addEventListener('fetch', (event) => {
+    event.respondWith(
+        caches.match(event.request).then((respuesta) => {
+            return respuesta || fetch(event.request);
+        })
+    );
+});

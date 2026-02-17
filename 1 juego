@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#000000">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <title>🌌 Universo Mágico</title>
+    <link rel="manifest" href="manifest.json">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            touch-action: none;
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            user-select: none;
+            overscroll-behavior: none;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #000;
+            position: fixed;
+            top: 0;
+            left: 0;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            position: fixed;
+            top: 0;
+            left: 0;
+        }
+
+        .titulo {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: white;
+            text-align: center;
+            pointer-events: none;
+            z-index: 10;
+            animation: aparecer 3s ease-in-out;
+        }
+
+        .titulo h1 {
+            font-family: Arial, sans-serif;
+            font-size: 2em;
+            text-shadow: 0 0 20px #00bfff, 0 0 40px #00bfff, 0 0 80px #0080ff;
+            animation: brillar 2s ease-in-out infinite alternate;
+        }
+
+        .titulo p {
+            font-family: Arial, sans-serif;
+            font-size: 0.9em;
+            color: #88ccff;
+            margin-top: 10px;
+            opacity: 0.8;
+        }
+
+        @keyframes brillar {
+            from { text-shadow: 0 0 20px #00bfff, 0 0 40px #00bfff, 0 0 80px #0080ff; }
+            to { text-shadow: 0 0 40px #ff00ff, 0 0 80px #ff00ff, 0 0 120px #8000ff; }
+        }
+
+        @keyframes aparecer {
+            from { opacity: 0; transform: translate(-50%, -50%) scale(0.5); }
+            to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+        }
+
+        .contador {
+            position: fixed;
+            top: 15px;
+            left: 15px;
+            color: #88ccff;
+            font-family: Arial, sans-serif;
+            font-size: 0.9em;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .instrucciones {
+            position: fixed;
+            bottom: 25px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #88ccff;
+            font-family: Arial, sans-serif;
+            font-size: 0.75em;
+            text-align: center;
+            pointer-events: none;
+            opacity: 0.7;
+            z-index: 10;
+            width: 90%;
+        }
+
+        /* Botones de modo */
+        .modos {
+            position: fixed;
+            top: 15px;
+            right: 15px;
+            z-index: 20;
+            display: flex;
+            gap: 8px;
+        }
+
+        .btn-modo {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            color: white;
+            padding: 8px 12px;
+            border-radius: 20px;
+            font-size: 0.75em;
+            cursor: pointer;
+            font-family: Arial, sans-serif;
+            transition: all 0.3s;
+        }
+
+        .btn-modo.activo {
+            background: rgba(0, 191, 255, 0.4);
+            border-color: #00bfff;
+            box-shadow: 0 0 15px rgba(0, 191, 255, 0.5);
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="cielo"></canvas>
+
+    <div class="titulo">
+        <h1>✨ Universo Mágico ✨</h1>
+        <p>Toca y desliza para crear magia</p>
+    </div>
+
+    <div class="contador" id="contador">⭐ Estrellas: 0</div>
+
+    <!-- Botones para cambiar de modo -->
+    <div class="modos">
+        <button class="btn-modo activo" id="btn-normal" onclick="cambiarModo('normal')">🌟 Normal</button>
+        <button class="btn-modo" id="btn-arcoiris" onclick="cambiarModo('arcoiris')">🌈 Arcoíris</button>
+        <button class="btn-modo" id="btn-fuego" onclick="cambiarModo('fuego')">🔥 Fuego</button>
+    </div>
+
+    <div class="instrucciones">
+        👆 Desliza para crear partículas | 👆 Toca para explosión | Cambia de modo arriba ☝️
+    </div>
+
+    <script>
+        // ===== CONFIGURACIÓN DEL CANVAS =====
+        const canvas = document.getElementById('cielo');
+        const ctx = canvas.getContext('2d');
+
+        // Ajustar resolución para que se vea nítido en celulares
+        function ajustarCanvas() {
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = window.innerWidth * dpr;
+            canvas.height = window.innerHeight * dpr;
+            ctx.scale(dpr, dpr);
+        }
+        ajustarCanvas();
+        window.addEventListener('resize', ajustarCanvas);
+
+        // ===== VARIABLES GLOBALES =====
+        const ancho = () => window.innerWidth;
+        const alto = () => window.innerHeight;
+
+        let modoActual = 'normal';
+        let contadorEstrellas = 0;
+
+        // Colores según el modo
+        const coloresModos = {
+            normal: ['#00bfff', '#ff00ff', '#00ff88', '#ffaa00', '#ff4466', '#aa88ff', '#00ffff', '#ffff00'],
+            arcoiris: ['#ff0000', '#ff7700', '#ffff00', '#00ff00', '#0000ff', '#4b0082', '#9400d3', '#ff1493'],
+            fuego: ['#ff0000', '#ff3300', '#ff6600', '#ff9900', '#ffcc00', '#ffff00', '#ff4400', '#ff8800']
+        };
+
+        // ===== ESTRELLAS DE FONDO =====
+        let estrellas = [];
+        for (let i = 0; i < 150; i++) {
+            estrellas.push({
+                x: Math.random() * 2000,
+                y: Math.random() * 2000,
+                radio: Math.random() * 1.8,
+                brillo: Math.random(),
+                velocidadBrillo: Math.random() * 0.015
+            });
+        }
+
+        // ===== PARTÍCULAS =====
+        let particulas = [];
+        const MAX_PARTICULAS = 300; // Límite para mejor rendimiento en celulares
+
+        function crearParticula(x, y, esExplosion) {
+            if (particulas.length >= MAX_PARTICULAS) return;
+
+            const colores = coloresModos[modoActual];
+            const color = colores[Math.floor(Math.random() * colores.length)];
+            const velocidad = esExplosion ? Math.random() * 5 + 2 : Math.random() * 2 + 0.5;
+            const angulo = Math.random() * Math.PI * 2;
+
+            particulas.push({
+                x: x,
+                y: y,
+                vx: Math.cos(angulo) * velocidad,
+                vy: Math.sin(angulo) * velocidad,
+                radio: Math.random() * 3.5 + 1,
+                color: color,
+                vida: 1,
+                decaimiento: Math.random() * 0.02 + 0.008
+            });
+
+            contadorEstrellas++;
+            document.getElementById('contador').textContent = `⭐ Estrellas: ${contadorEstrellas}`;
+        }
+
+        // ===== ESTRELLAS FUGACES =====
+        let estrellasFugaces = [];
+        setInterval(() => {
+            if (estrellasFugaces.length < 3) {
+                estrellasFugaces.push({
+                    x: Math.random() * ancho(),
+                    y: 0,
+                    longitud: Math.random() * 60 + 30,
+                    velocidad: Math.random() * 6 + 3,
+                    angulo: Math.PI / 4 + Math.random() * 0.3,
+                    vida: 1
+                });
+            }
+        }, 3500);
+
+        // ===== CAMBIAR MODO =====
+        function cambiarModo(modo) {
+            modoActual = modo;
+            // Actualizar botones
+            document.querySelectorAll('.btn-modo').forEach(btn => btn.classList.remove('activo'));
+            document.getElementById(`btn-${modo}`).classList.add('activo');
+        }
+
+        // ===== EVENTOS TÁCTILES (OPTIMIZADOS) =====
+
+        // Prevenir comportamiento por defecto del navegador
+        document.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+        document.addEventListener('touchstart', (e) => {
+            if (e.target === canvas) e.preventDefault();
+        }, { passive: false });
+
+        // Control de frecuencia para mejor rendimiento
+        let ultimoToque = 0;
+        const INTERVALO_MINIMO = 16; // ~60fps
+
+        canvas.addEventListener('touchmove', (e) => {
+            const ahora = Date.now();
+            if (ahora - ultimoToque < INTERVALO_MINIMO) return;
+            ultimoToque = ahora;
+
+            for (let i = 0; i < e.touches.length; i++) {
+                const touch = e.touches[i];
+                for (let j = 0; j < 2; j++) {
+                    crearParticula(touch.clientX, touch.clientY, false);
+                }
+            }
+        }, { passive: false });
+
+        canvas.addEventListener('touchstart', (e) => {
+            if (e.target !== canvas) return;
+            for (let i = 0; i < e.touches.length; i++) {
+                const touch = e.touches[i];
+                for (let j = 0; j < 30; j++) {
+                    crearParticula(touch.clientX, touch.clientY, true);
+                }
+            }
+        }, { passive: false });
+
+        // ===== EVENTOS DE RATÓN (para computadora) =====
+        canvas.addEventListener('mousemove', (e) => {
+            for (let i = 0; i < 3; i++) {
+                crearParticula(e.clientX, e.clientY, false);
+            }
+        });
+
+        canvas.addEventListener('click', (e) => {
+            for (let i = 0; i < 40; i++) {
+                crearParticula(e.clientX, e.clientY, true);
+            }
+        });
+
+        // ===== ANIMACIÓN PRINCIPAL =====
+        function animar() {
+            // Fondo con estela
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.15)';
+            ctx.fillRect(0, 0, ancho(), alto());
+
+            // Dibujar estrellas de fondo
+            for (let i = 0; i < estrellas.length; i++) {
+                const e = estrellas[i];
+                e.brillo += e.velocidadBrillo;
+                if (e.brillo > 1 || e.brillo < 0) e.velocidadBrillo *= -1;
+
+                ctx.beginPath();
+                ctx.arc(e.x % ancho(), e.y % alto(), e.radio, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(255, 255, 255, ${e.brillo})`;
+                ctx.fill();
+            }
+
+            // Dibujar partículas
+            ctx.shadowBlur = 10;
+            for (let i = particulas.length - 1; i >= 0; i--) {
+                const p = particulas[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vida -= p.decaimiento;
+                p.vy += 0.015;
+
+                if (p.vida <= 0) {
+                    particulas.splice(i, 1);
+                    continue;
+                }
+
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.radio * p.vida, 0, Math.PI * 2);
+                ctx.fillStyle = p.color;
+                ctx.globalAlpha = p.vida;
+                ctx.shadowColor = p.color;
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+            ctx.shadowBlur = 0;
+
+            // Dibujar estrellas fugaces
+            for (let i = estrellasFugaces.length - 1; i >= 0; i--) {
+                const ef = estrellasFugaces[i];
+                ef.x += Math.cos(ef.angulo) * ef.velocidad;
+                ef.y += Math.sin(ef.angulo) * ef.velocidad;
+                ef.vida -= 0.008;
+
+                ctx.beginPath();
+                ctx.moveTo(ef.x, ef.y);
+                ctx.lineTo(
+                    ef.x - Math.cos(ef.angulo) * ef.longitud,
+                    ef.y - Math.sin(ef.angulo) * ef.longitud
+                );
+                ctx.strokeStyle = `rgba(255, 255, 255, ${ef.vida})`;
+                ctx.lineWidth = 1.5;
+                ctx.shadowBlur = 15;
+                ctx.shadowColor = '#ffffff';
+                ctx.stroke();
+                ctx.shadowBlur = 0;
+
+                if (ef.vida <= 0 || ef.x > ancho() + 100 || ef.y > alto() + 100) {
+                    estrellasFugaces.splice(i, 1);
+                }
+            }
+
+            requestAnimationFrame(animar);
+        }
+
+        animar();
+
+        // ===== REGISTRAR SERVICE WORKER (para que funcione como app) =====
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js')
+                .then(() => console.log('✅ Service Worker registrado'))
+                .catch(err => console.log('❌ Error:', err));
+        }
+    </script>
+
+</body>
+</html>
